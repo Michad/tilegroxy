@@ -137,7 +137,8 @@ func startServer(t *testing.T, cfg *config.Config, lg *layers.LayerGroup) reload
 	t.Cleanup(func() {
 		_ = syscall.Kill(syscall.Getpid(), reloadTestSignal)
 		select {
-		case <-done:
+		case err := <-done:
+			t.Logf("ListenAndServe returned: %v", err)
 		case <-time.After(30 * time.Second):
 			t.Error("ListenAndServe did not return after interrupt")
 		}

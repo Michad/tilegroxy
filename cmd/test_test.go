@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -44,6 +45,7 @@ func tileTestServer(t *testing.T) *httptest.Server {
 			return
 		}
 		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Content-Length", strconv.Itoa(len(*b)))
 		_, _ = w.Write(*b)
 	}))
 	t.Cleanup(ts.Close)

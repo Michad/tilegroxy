@@ -149,7 +149,7 @@ func Test_AuditLoggingIncludesRequestAttributes(t *testing.T) {
 	t.Cleanup(func() { audit.SetAuditLoggerOnStartup(nil) })
 
 	req := httptest.NewRequest(http.MethodGet, "/tiles/osm/1/2/3", nil)
-	req.Header.Set("X-Correlation-Id", "abc123")
+	req.Header.Set("X-Correlation-ID", "abc123")
 	req.Header.Set("User-Agent", "mozilla/5.0")
 	audit.AuthFailure(pkg.NewRequestContext(req), "CheckAuthentication returned false")
 

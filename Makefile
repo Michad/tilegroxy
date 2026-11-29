@@ -40,11 +40,11 @@ cover-out:
 coverage: cover cover-out
 
 libyears:
-	@go install github.com/nieomylnieja/go-libyear/cmd/go-libyear@v0.4.6
+	@go install github.com/nieomylnieja/go-libyear/cmd/go-libyear@v0.5.0
 	@go-libyear --json go.mod < /dev/null
 
 golangci:
-	@go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2
+	@go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 	@golangci-lint run --fix -E asciicheck,bidichk,bodyclose,canonicalheader,dogsled,dupl,exhaustive,gocheckcompilerdirectives,gocritic,godox,durationcheck,errname,errorlint,goheader,inamedparam,interfacebloat,intrange,maintidx,makezero,mirror,misspell,mnd,noctx,nonamedreturns,perfsprint,prealloc,predeclared,revive,staticcheck,testifylint,usestdlibvars,unconvert,wastedassign
 
 docs:

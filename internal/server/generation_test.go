@@ -249,8 +249,8 @@ func Test_CloseAllJoinsInProgressClose(t *testing.T) {
 	// closeAll must not return while the drain is blocked
 	time.Sleep(50 * time.Millisecond)
 	select {
-	case <-closeAllDone:
-		t.Fatal("closeAll returned while the in-progress close was still draining")
+	case err := <-closeAllDone:
+		t.Fatalf("closeAll returned (%v) while the in-progress close was still draining", err)
 	default:
 	}
 

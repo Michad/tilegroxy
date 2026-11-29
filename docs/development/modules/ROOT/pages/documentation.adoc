@@ -20,7 +20,7 @@ Running `make docs` will invoke Antora to build the documentation. You must invo
 
 Antora is a node app and the make command will automatically install the dependency before invoking it.
 
-NOTE: You should use node 20 for building documentation.
+NOTE: You should use node 26 for building documentation.
 
 The docs are built in `build/site` and then copied into the `internal/website/resources` where `go:embed` can pull them into the tilegroxy binary.
 

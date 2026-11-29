@@ -100,7 +100,7 @@ func writeError(ctx context.Context, w http.ResponseWriter, cfg *config.ErrorCon
 	if errors.As(err, &te) {
 		writeErrorMessage(ctx, w, cfg, te.Type(), te.Error(), te.External(cfg.Messages), debug.Stack(), dataType)
 	} else if errors.Is(err, context.Canceled) || err.Error() == context.Canceled.Error() {
-		slog.DebugContext(ctx, err.Error())
+		slog.DebugContext(ctx, err.Error()) // #nosec G706 -- slog handlers escape control characters
 		w.WriteHeader(StatusClientClosed)
 	} else {
 		writeErrorMessage(ctx, w, cfg, pkg.TypeOfErrorOther, err.Error(), fmt.Sprintf(cfg.Messages.ServerError, err), debug.Stack(), dataType)
@@ -110,7 +110,7 @@ func writeError(ctx context.Context, w http.ResponseWriter, cfg *config.ErrorCon
 func writeErrorMessage(ctx context.Context, w http.ResponseWriter, cfg *config.ErrorConfig, errorType pkg.TypeOfError, internalMessage string, externalMessage string, stack []byte, dataType config.DataType) {
 	status, level, imgPath, contentType := errorVars(cfg, errorType, dataType)
 
-	slog.Log(ctx, level, internalMessage, "stack", string(stack))
+	slog.Log(ctx, level, internalMessage, "stack", string(stack)) // #nosec G706 -- slog handlers escape control characters
 
 	if errorType == pkg.TypeOfErrorAuth {
 		audit.AuthFailure(ctx, internalMessage)
@@ -146,9 +146,9 @@ func writeErrorMessage(ctx context.Context, w http.ResponseWriter, cfg *config.E
 
 		if err2 != nil {
 			if errors.Is(err2, context.Canceled) || err2.Error() == context.Canceled.Error() {
-				slog.DebugContext(ctx, err2.Error())
+				slog.DebugContext(ctx, err2.Error()) // #nosec G706 -- slog handlers escape control characters
 			} else {
-				slog.ErrorContext(ctx, err2.Error())
+				slog.ErrorContext(ctx, err2.Error()) // #nosec G706 -- slog handlers escape control characters
 			}
 		}
 	default:

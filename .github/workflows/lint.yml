@@ -29,7 +29,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Ruby
-        uses: ruby/setup-ruby@de492cf36cbab201753d720ce4f4e336cd688c94 # v1.336.0
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
         with:
           ruby-version: ruby
       - name: Install asciidoctor-reducer
@@ -65,7 +65,7 @@ jobs:
           fail_on_error: true
           cache: false
           filter_mode: added
-          golangci_lint_version: v2.12.2
+          golangci_lint_version: v2.15.0
       - name: Suggestions
         uses: reviewdog/action-golangci-lint@284129a3ac23bc5d8ac1522e0b6511df74a8836d # v2.10.2
         if: success() || failure()
@@ -78,9 +78,9 @@ jobs:
           fail_on_error: false
           cache: false
           filter_mode: file
-          golangci_lint_version: v2.12.2
+          golangci_lint_version: v2.15.0
         
-      - uses: reviewdog/action-suggester@ac5ce6d94e35c00530447dc63c271e38e4fd36c6 # v1.26.3
+      - uses: reviewdog/action-suggester@fd22a83b1ebc13fd8aee5d57b06793fce6f20fb9 # v1.27.1
         if: success() || failure()
         with:
           tool_name: Go Lint Issues
