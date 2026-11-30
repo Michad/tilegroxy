@@ -32,7 +32,7 @@ require (
 	github.com/spf13/viper v1.21.0
 	github.com/spf13/viper/remote v1.21.0
 	github.com/stretchr/testify v1.12.1
-	github.com/testcontainers/testcontainers-go v0.44.0
+	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/traefik/yaegi v0.16.3
 	go.etcd.io/etcd/client/v3 v3.7.4
 	go.opentelemetry.io/contrib/bridges/otelslog v0.21.0
