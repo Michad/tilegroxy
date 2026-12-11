@@ -176,6 +176,39 @@ func Test_ValidateRefs_DanglingTarget(t *testing.T) {
 	require.Contains(t, err.Error(), "unknown layer")
 }
 
+// A caller scoped (AllowedLayers) to a concrete name produced by a pattern layer must be able to
+// reach it. The gate matches the pattern layer's ID ("main"), not the requested concrete name
+// ("main_a"), so without accepting the concrete name a valid scoped request is denied.
+func Test_CheckAccess_LayerScope_AllowsConcretePatternSublayer(t *testing.T) {
+	layers := []config.LayerConfig{
+		{ID: "main", Pattern: "main_{a}", Provider: staticProvider()},
+	}
+
+	lg, err := ConstructLayerGroup(context.Background(), config.Config{Layers: layers}, nil, nil, nil, nil)
+	require.NoError(t, err)
+
+	ctx := pkg.BackgroundContext()
+	limitLayers, _ := pkg.LimitLayersFromContext(ctx)
+	*limitLayers = true
+	allowedLayers, _ := pkg.AllowedLayersFromContext(ctx)
+	*allowedLayers = []string{"main_a"}
+
+	// Scoped to the exact concrete layer -> allowed
+	_, err = lg.CheckAccess(ctx, pkg.TileRequest{LayerName: "main_a", Z: 1, X: 1, Y: 1})
+	require.NoError(t, err)
+
+	// Scoped by the pattern's ID -> still allowed (prior behavior preserved)
+	*allowedLayers = []string{"main"}
+	_, err = lg.CheckAccess(ctx, pkg.TileRequest{LayerName: "main_a", Z: 1, X: 1, Y: 1})
+	require.NoError(t, err)
+
+	// A different concrete sublayer the caller wasn't scoped to -> denied
+	*allowedLayers = []string{"main_a"}
+	_, err = lg.CheckAccess(ctx, pkg.TileRequest{LayerName: "main_b", Z: 1, X: 1, Y: 1})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "non-allowed layer")
+}
+
 func Test_ValidateRefs_DanglingTargetSkippedWithPatternLayers(t *testing.T) {
 	layers := []config.LayerConfig{
 		{ID: "a", Provider: refProvider("maybe_pattern_match")},

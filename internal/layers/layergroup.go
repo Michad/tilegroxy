@@ -460,6 +460,12 @@ func writeCache(ctx context.Context, cache cache.Cache, tileRequest pkg.TileRequ
 	}
 }
 
+// A pattern layer's concrete requested name (tileRequest.LayerName, e.g. "main_a") is not its
+// layer ID (e.g. "main") Accept either the concrete requested name or the layer ID
+func layerScopeAllows(allowedLayers []string, requestedName, layerID string) bool {
+	return slices.Contains(allowedLayers, layerID) || slices.Contains(allowedLayers, requestedName)
+}
+
 func (*LayerGroup) checkPermission(ctx context.Context, l *Layer, tileRequest pkg.TileRequest) error {
 	ctxLimitLayers, ok := pkg.LimitLayersFromContext(ctx)
 	limitLayers := ok && ctxLimitLayers != nil && *ctxLimitLayers
@@ -480,7 +486,7 @@ func (*LayerGroup) checkPermission(ctx context.Context, l *Layer, tileRequest pk
 	limitAreaPartial := ok && ctxLimitAreaPartial != nil && *ctxLimitAreaPartial
 
 	if limitLayers {
-		if !slices.Contains(allowedLayers, l.ID) {
+		if !layerScopeAllows(allowedLayers, tileRequest.LayerName, l.ID) {
 			return pkg.UnauthorizedError{Message: "Denying access to non-allowed layer"}
 		}
 	}
