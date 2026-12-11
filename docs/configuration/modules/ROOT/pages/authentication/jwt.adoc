@@ -123,7 +123,7 @@ JSON::
 | None
 
 | LayerScope
-| If true the `scope` claim is used to whitelist access to layers
+| If true the `scope` claim is used to whitelist access to layers. A scope names either a layer `id` or a concrete name produced by a pattern layer
 | bool
 | No
 | false

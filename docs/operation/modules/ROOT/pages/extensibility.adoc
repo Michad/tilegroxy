@@ -149,7 +149,7 @@ The `validate` method will be supplied with a single token and returns a `Valida
 
 | AllowedLayers
 | []string
-| The specific layer IDs to allow access to with this specific token. Leave empty to allow access to all of them
+| The layers to allow access to with this specific token. Each entry matches a layer `id`, or a concrete name produced by a pattern layer. Leave empty to allow access to all of them
 |===
 
 The method by which tokens are extracted is configurable with the `token` parameter. The following modes are available; if multiple are specified they're tried in the order here:

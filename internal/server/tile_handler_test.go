@@ -335,6 +335,114 @@ layers:
 	assert.Equal(t, http.StatusOK, resp2.StatusCode)
 }
 
+// A custom auth that scopes the caller to a concrete name produced by a pattern layer must let
+// that exact sublayer through while still denying its siblings. The gate matches the pattern
+// layer's ID ("main"), not the requested concrete name, so this exercises the concrete-name path.
+func Test_TileHandler_ExecuteCustom_LayerScope_PatternSublayer(t *testing.T) {
+	cfg := config.DefaultConfig()
+	mainProvider := map[string]interface{}{"name": "static", "color": "FFF"}
+	cfg.Layers = append(cfg.Layers, config.LayerConfig{ID: "main", Pattern: "main_{a}", SkipCache: true, Provider: mainProvider})
+
+	auth := map[string]interface{}{"name": "custom"}
+	auth["token"] = map[string]interface{}{"header": "X-Token"}
+	auth["script"] = `
+    package custom
+    import (
+    	"time"
+
+    	"tilegroxy/tilegroxy"
+    )
+    func validate(token string) tilegroxy.ValidationResult {
+    	if string(token) == "hunter2" {
+    		return tilegroxy.ValidationResult{Pass: true, Expiration: time.Now().Add(1 * time.Hour), UserID: "user", AllowedLayers: []string{"main_test"}}
+    	}
+    	return tilegroxy.ValidationResult{Pass: false, Expiration: time.Now().Add(1000 * time.Hour)}
+    }`
+
+	lg, err := layers.ConstructLayerGroup(context.Background(), cfg, caches.NewSingleCacheRegistry(caches.Noop{}), nil, nil, nil)
+	require.NoError(t, err)
+	authO, err := authentications.ConstructAuth(auth, authentication.AuthenticationDeps{ErrorMessages: cfg.Error.Messages})
+	require.NoError(t, err)
+	handler, err := newTileHandler(newGenerationHolder(testServing(&cfg, authO, lg)))
+	require.NoError(t, err)
+
+	serve := func(layer, token string) int {
+		req := httptest.NewRequest(http.MethodGet, "http://localhost:12351/tiles/"+layer+"/8/12/32", nil).WithContext(pkg.BackgroundContext())
+		if token != "" {
+			req.Header.Add("X-Token", token)
+		}
+		req.SetPathValue("layer", layer)
+		req.SetPathValue("z", "8")
+		req.SetPathValue("x", "12")
+		req.SetPathValue("y", "32")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		res := w.Result()
+		require.NoError(t, res.Body.Close())
+		return res.StatusCode
+	}
+
+	// No token -> unauthenticated
+	assert.Equal(t, 401, serve("main_test", ""))
+	// Scoped to the exact concrete sublayer -> allowed
+	assert.Equal(t, http.StatusOK, serve("main_test", "hunter2"))
+	// A sibling sublayer of the same pattern the caller wasn't scoped to -> denied
+	assert.Equal(t, 401, serve("main_other", "hunter2"))
+}
+
+// The built-in jwt layerScope path maps a "tile/<name>" scope to a concrete name. When that name is
+// produced by a pattern layer the caller must still reach it, and only it.
+func Test_TileHandler_ExecuteJWT_LayerScope_PatternSublayer(t *testing.T) {
+	configRaw := `server:
+  port: 12350
+Authentication:
+  name: jwt
+  Algorithm: HS256
+  Key: hunter2
+  MaxExpiration: 4294967295
+  LayerScope: true
+  ScopePrefix: "tile/"
+layers:
+  - id: scoped
+    pattern: "te{x}t"
+    provider:
+      name: static
+      color: "FFFFFF"
+`
+	cfg, err := configload.LoadConfig(configRaw)
+	require.NoError(t, err)
+	lg, auth, err := configToEntities(cfg)
+	require.NoError(t, err)
+	handler, err := newTileHandler(newGenerationHolder(testServing(&cfg, auth, lg)))
+	require.NoError(t, err)
+
+	// Valid JWT with scope=tile/test -> AllowedLayers=["test"]
+	const scopeTestToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJzdWJqZWN0IiwiYXVkIjoiYXVkaWVuY2UiLCJpc3MiOiJpc3N1ZXIiLCJzY29wZSI6InRpbGUvdGVzdCIsIm5hbWUiOiJKb2huIERvZSIsImlhdCI6MTUxNjIzOTAyMiwiZXhwIjo0Mjk0OTY3Mjk1fQ.j_-4ERnaVdkscbfjMKavieAtVH7GhZIBr5kwnKNHEAI"
+
+	serve := func(layer, bearer string) int {
+		req := httptest.NewRequest(http.MethodGet, "http://localhost:12350/tiles/"+layer+"/8/12/32", nil).WithContext(pkg.BackgroundContext())
+		if bearer != "" {
+			req.Header.Add("Authorization", "Bearer "+bearer)
+		}
+		req.SetPathValue("layer", layer)
+		req.SetPathValue("z", "8")
+		req.SetPathValue("x", "12")
+		req.SetPathValue("y", "32")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		res := w.Result()
+		require.NoError(t, res.Body.Close())
+		return res.StatusCode
+	}
+
+	// No token -> unauthenticated
+	assert.Equal(t, 401, serve("test", ""))
+	// Scope names the concrete sublayer "test" (matched by pattern te{x}t) -> allowed
+	assert.Equal(t, http.StatusOK, serve("test", scopeTestToken))
+	// "text" matches the same pattern layer but isn't in scope -> denied
+	assert.Equal(t, 401, serve("text", scopeTestToken))
+}
+
 // Only checks it starts up and rejects unauthenticated requests for now
 func Test_TileHandler_ExecuteStaticRandomKey(t *testing.T) {
 
