@@ -30,9 +30,9 @@ jobs:
         run: |
           # Chromium's sandbox needs unprivileged user namespaces, which AppArmor blocks by default
           echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
-          npm ci --prefix .github/linkspector
+          npm install -g @umbrelladocs/linkspector@0.5.6
           mkdir -p pr-review
-          .github/linkspector/node_modules/.bin/linkspector check -c .linkspector.yml -j > pr-review/links.json || true
+          linkspector check -c .linkspector.yml -j > pr-review/links.json || true
           test -s pr-review/links.json
       - name: Save results for PR review
         if: ${{ !cancelled() }}

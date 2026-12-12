@@ -1,7 +1,0 @@
-{
-  "name": "tilegroxy-linkspector",
-  "private": true,
-  "dependencies": {
-    "@umbrelladocs/linkspector": "0.5.6"
-  }
-}

@@ -18,9 +18,3 @@ updates:
       interval: "daily"
     commit-message:
       prefix: "security(docker): "
-  - package-ecosystem: "npm"
-    directory: "/.github/linkspector"
-    schedule:
-      interval: "weekly"
-    commit-message:
-      prefix: "security(npm): "
