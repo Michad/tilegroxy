@@ -9,25 +9,50 @@ jobs:
     name: Markdown / Link
     runs-on: ubuntu-latest
     permissions:
-      pull-requests: write
+      contents: read
+      pull-requests: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
           fetch-tags: true
-      - name: Run linkspector
-        uses: umbrelladocs/action-linkspector@568ec8d29fa92b31fd9ea5381e155c51e922af83 # v1.5.5
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          github_token: ${{ secrets.github_token }}
-          reporter: github-pr-review
-          fail_on_error: true
+          node-version: 24
+      - name: Set up reviewdog
+        uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # v1.5.0
+        with:
+          reviewdog_version: v0.21.3
+      - name: Run linkspector
+        run: |
+          # Chromium's sandbox needs unprivileged user namespaces, which AppArmor blocks by default
+          echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+          npm install -g @umbrelladocs/linkspector@0.5.6
+          mkdir -p pr-review
+          linkspector check -c .linkspector.yml -j > pr-review/links.json || true
+          test -s pr-review/links.json
+      - name: Save results for PR review
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-comment-links
+          path: pr-review/
+          retention-days: 7
+      - name: Report broken links
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ github.token }}
+        run: reviewdog -f=rdjson -name=Linkspector -reporter=github-pr-annotations -filter-mode=added -fail-level=any -level=error < pr-review/links.json
   readme:
     name: Readme
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Ruby
         uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
         with:
@@ -46,42 +71,51 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      checks: write
-      issues: write
-      pull-requests: write
+      pull-requests: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
           fetch-tags: true
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+      - name: Set up reviewdog
+        uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # v1.5.0
+        with:
+          reviewdog_version: v0.21.3
+      - name: Install golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+          install-only: true
       - name: Requirements
-        uses: reviewdog/action-golangci-lint@284129a3ac23bc5d8ac1522e0b6511df74a8836d # v2.10.2
-        with:
-          github_token: ${{ secrets.github_token }}
-          golangci_lint_flags: "--fix --timeout 4m0s --default=none -E asciicheck,bidichk,bodyclose,canonicalheader,dogsled,exhaustive,gocheckcompilerdirectives,durationcheck,errname,errorlint,goheader,inamedparam,interfacebloat,intrange,makezero,mirror,misspell,noctx,nonamedreturns,prealloc,predeclared,staticcheck,testifylint,unconvert,usestdlibvars,wastedassign"
-          reporter: github-pr-review
-          tool_name: Go Lint Issues
-          fail_on_error: true
-          cache: false
-          filter_mode: added
-          golangci_lint_version: v2.15.0
+        run: |
+          mkdir -p pr-review
+          golangci-lint run --output.text.path stdout --output.text.print-issued-lines=false --output.text.colors=false --issues-exit-code 0 --fix --timeout 4m0s --default=none -E asciicheck,bidichk,bodyclose,canonicalheader,dogsled,exhaustive,gocheckcompilerdirectives,durationcheck,errname,errorlint,goheader,inamedparam,interfacebloat,intrange,makezero,mirror,misspell,noctx,nonamedreturns,prealloc,predeclared,staticcheck,testifylint,unconvert,usestdlibvars,wastedassign > pr-review/requirements.txt
+          git diff > pr-review/requirement-fixes.diff
       - name: Suggestions
-        uses: reviewdog/action-golangci-lint@284129a3ac23bc5d8ac1522e0b6511df74a8836d # v2.10.2
-        if: success() || failure()
+        if: ${{ !cancelled() }}
+        run: golangci-lint run --output.text.path stdout --output.text.print-issued-lines=false --output.text.colors=false --issues-exit-code 0 --fix --timeout 4m0s -E dupl,gocritic,godox,maintidx,mnd,perfsprint,revive,staticcheck > pr-review/suggestions.txt
+      - name: Collect fixes
+        if: ${{ !cancelled() }}
+        run: git diff > pr-review/fixes.diff
+      - name: Save results for PR review
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          github_token: ${{ secrets.github_token }}
-          golangci_lint_flags: "--fix --timeout 4m0s -E dupl,gocritic,godox,maintidx,mnd,perfsprint,revive,staticcheck"
-          reporter: github-pr-review
-          tool_name: Go Lint Suggestions
-          level: warning
-          fail_on_error: false
-          cache: false
-          filter_mode: file
-          golangci_lint_version: v2.15.0
-        
-      - uses: reviewdog/action-suggester@fd22a83b1ebc13fd8aee5d57b06793fce6f20fb9 # v1.27.1
-        if: success() || failure()
-        with:
-          tool_name: Go Lint Issues
-          github_token: ${{ secrets.github_token }}
+          name: pr-comment-golint
+          path: pr-review/
+          retention-days: 7
+      - name: Report issues
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ github.token }}
+        run: reviewdog -f=golangci-lint -name="Go Lint Issues" -reporter=github-pr-annotations -filter-mode=added -fail-level=any -level=error < pr-review/requirements.txt
+      - name: Report fixable issues
+        if: ${{ !cancelled() }}
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ github.token }}
+        run: reviewdog -f=diff -f.diff.strip=1 -name="Go Lint Fixes" -reporter=github-pr-annotations -filter-mode=added -fail-level=any -level=error < pr-review/requirement-fixes.diff

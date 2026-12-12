@@ -1,0 +1,122 @@
+name: PR Comments
+# Runs from the default branch with a write token so results from fork PRs can be posted.
+# Artifacts come from PR code and are treated as untrusted data. Never check out or run PR code here.
+on:
+  workflow_run:
+    workflows: [ "Code Metrics", "Linter" ]
+    types: [ completed ]
+permissions:
+  contents: read
+concurrency:
+  group: pr-comments-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+jobs:
+  comment:
+    name: Post results
+    runs-on: ubuntu-latest
+    if: github.event.workflow_run.event == 'pull_request'
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    steps:
+      # reviewdog needs a git root to resolve relative paths
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare
+        run: echo "RESULTS=$RUNNER_TEMP/results" >> "$GITHUB_ENV"
+      - name: Download results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pr-comment-*
+          path: ${{ env.RESULTS }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Find pull request
+        id: pr
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const { data } = await github.rest.pulls.list({
+              ...context.repo,
+              state: 'open',
+              head: `${run.head_repository.owner.login}:${run.head_branch}`,
+            });
+            const pr = data.find(p => p.head.sha === run.head_sha);
+            if (pr) {
+              core.setOutput('number', pr.number);
+            } else {
+              core.notice(`No open pull request has head ${run.head_sha}, skipping comments`);
+            }
+      - name: Comment metrics
+        if: steps.pr.outputs.number != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const issue_number = Number(process.env.PR_NUMBER);
+            const numeric = /^\d+(\.\d+)?$/;
+            const metrics = [
+              { file: 'pr-comment-coverage/coverage.json', label: 'Code coverage', unit: '%' },
+              { file: 'pr-comment-libyears/libyears.json', label: 'Libyears', unit: '' },
+            ];
+            const comments = await github.paginate(github.rest.issues.listComments, { ...context.repo, issue_number });
+            for (const m of metrics) {
+              const file = path.join(process.env.RESULTS, m.file);
+              if (!fs.existsSync(file)) {
+                continue;
+              }
+              const { value, previous } = JSON.parse(fs.readFileSync(file, 'utf8'));
+              if (typeof value !== 'string' || typeof previous !== 'string' || !numeric.test(value) || !numeric.test(previous)) {
+                core.warning(`Ignoring malformed ${m.file}`);
+                continue;
+              }
+              let body;
+              if (Number(value) === Number(previous)) {
+                body = `${m.label} is unchanged at ${value}${m.unit}`;
+              } else if (Number(value) < Number(previous)) {
+                body = `${m.label} decreased from ${previous}${m.unit} to ${value}${m.unit}`;
+              } else {
+                body = `${m.label} increased from ${previous}${m.unit} to ${value}${m.unit}`;
+              }
+              const existing = comments.find(c => c.user?.login === 'github-actions[bot]' && c.body.startsWith(`${m.label} `));
+              if (existing) {
+                await github.rest.issues.updateComment({ ...context.repo, comment_id: existing.id, body });
+              } else {
+                await github.rest.issues.createComment({ ...context.repo, issue_number, body });
+              }
+            }
+      - name: Set up reviewdog
+        if: steps.pr.outputs.number != ''
+        uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # v1.5.0
+        with:
+          reviewdog_version: v0.21.3
+      - name: Review lint results
+        if: steps.pr.outputs.number != ''
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ github.token }}
+          CI_PULL_REQUEST: ${{ steps.pr.outputs.number }}
+          CI_REPO_OWNER: ${{ github.repository_owner }}
+          CI_REPO_NAME: ${{ github.event.repository.name }}
+          CI_COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # Unsetting GITHUB_ACTIONS makes reviewdog read the PR from CI_* instead of this workflow_run event
+          review() { env -u GITHUB_ACTIONS reviewdog -reporter=github-pr-review -fail-level=none "$@"; }
+
+          LINT="$RESULTS/pr-comment-golint"
+          if [ -d "$LINT" ]; then
+            review -f=golangci-lint -name="Go Lint Issues" -filter-mode=added -level=error < "$LINT/requirements.txt"
+            review -f=golangci-lint -name="Go Lint Suggestions" -filter-mode=file -level=warning < "$LINT/suggestions.txt"
+            review -f=diff -f.diff.strip=1 -name="Go Lint Issues" -filter-mode=diff_context -level=warning < "$LINT/fixes.diff"
+          fi
+
+          LINKS="$RESULTS/pr-comment-links/links.json"
+          if [ -f "$LINKS" ]; then
+            review -f=rdjson -name=Linkspector -filter-mode=added -level=error < "$LINKS"
+          fi

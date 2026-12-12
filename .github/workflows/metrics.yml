@@ -10,8 +10,6 @@ jobs:
   coverage:
     runs-on: ubuntu-latest
     name: Update coverage
-    permissions:
-      pull-requests: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,53 +27,18 @@ jobs:
           VAL=$(tail -1 coveragef.out | sed -E "s/[^0-9]*([0-9]+\.[0-9]*)%/\1/")
 
           OLD_VAL=$(curl "https://gist.githubusercontent.com/michad/d1b9e082f6608635494188d0f52bae69/raw/coverage.json" | jq '.message | rtrimstr("%") | tonumber')
-          
-          MSG="Code coverage"
-          if [ $(bc <<< "$VAL == $OLD_VAL") -eq 1 ]; then
-            MSG="$MSG is unchanged at $VAL%"
-          elif [ $(bc <<< "$VAL < $OLD_VAL") -eq 1 ]; then
-            MSG="$MSG decreased from $OLD_VAL% to $VAL%"
-          else
-            MSG="$MSG increased from $OLD_VAL% to $VAL%"
-          fi
+
+          mkdir -p pr-comment
+          jq -n --arg value "$VAL" --arg previous "$OLD_VAL" '{$value, $previous}' > pr-comment/coverage.json
 
           echo "VAL=$VAL" >> $GITHUB_OUTPUT
-          echo "MSG=$MSG" >> $GITHUB_OUTPUT
-      - name: Comment on PR
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      - name: Save results for PR comment
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'pull_request'
-        env:
-          MSG: ${{ steps.test.outputs.MSG }}
         with:
-          script: |
-            let comments = (await github.rest.issues.listComments({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-            })).data;
-            let id = null;                         
-            for(let i in comments) {
-              if(comments[i].user?.login == 'github-actions[bot]' && comments[i].body.startsWith("Code coverage ")){
-                id=comments[i].id;
-                break;
-              }
-            }
-            if(id !== null){
-              github.rest.issues.updateComment({
-                comment_id: id,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                body: process.env.MSG
-              });
-              console.log("update comment " + id);
-            } else{
-              github.rest.issues.createComment({
-                issue_number: context.issue.number,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                body: process.env.MSG
-              });
-            }
+          name: pr-comment-coverage
+          path: pr-comment/
+          retention-days: 7
       - name: Create the Badge
         uses: schneegans/dynamic-badges-action@28b0fa8bdeb46170ac397105ece0c1fe58f68910 # v1.9.0
         if: github.event_name != 'pull_request'
@@ -93,8 +56,6 @@ jobs:
   libyears:
     runs-on: ubuntu-latest
     name: Update libyears
-    permissions:
-      pull-requests: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -111,52 +72,18 @@ jobs:
           VAL=$(make libyears | /usr/bin/jq '.libyear | .*100 | round/100')
 
           OLD_VAL=$(curl "https://gist.githubusercontent.com/michad/d1b9e082f6608635494188d0f52bae69/raw/libyears.json" | jq '.message | rtrimstr(" years") | tonumber')
-          
-          MSG="Libyears"
-          if [ $(bc <<< "$VAL == $OLD_VAL") -eq 1 ]; then
-            MSG="$MSG is unchanged at $VAL"
-          elif [ $(bc <<< "$VAL < $OLD_VAL") -eq 1 ]; then
-            MSG="$MSG decreased from $OLD_VAL to $VAL"
-          else
-            MSG="$MSG increased from $OLD_VAL to $VAL"
-          fi
+
+          mkdir -p pr-comment
+          jq -n --arg value "$VAL" --arg previous "$OLD_VAL" '{$value, $previous}' > pr-comment/libyears.json
 
           echo "VAL=$VAL" >> $GITHUB_OUTPUT
-          echo "MSG=$MSG" >> $GITHUB_OUTPUT
-      - name: Comment on PR
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      - name: Save results for PR comment
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'pull_request'
-        env:
-          MSG: ${{ steps.test.outputs.MSG }}
         with:
-          script: |
-            let comments = (await github.rest.issues.listComments({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-            })).data;
-            let id = null;                         
-            for(let i in comments) {                   
-              if(comments[i].user?.login == 'github-actions[bot]' && comments[i].body.startsWith("Libyears ")){
-                id=comments[i].id;
-                break;
-              }
-            }
-            if(id !== null){
-              github.rest.issues.updateComment({
-                comment_id: id,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                body: process.env.MSG
-              });
-            } else{
-              github.rest.issues.createComment({
-                issue_number: context.issue.number,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                body: process.env.MSG
-              })
-            }
+          name: pr-comment-libyears
+          path: pr-comment/
+          retention-days: 7
       - name: Create the Badge
         uses: schneegans/dynamic-badges-action@28b0fa8bdeb46170ac397105ece0c1fe58f68910 # v1.9.0
         if: github.event_name != 'pull_request'
