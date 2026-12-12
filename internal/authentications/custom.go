@@ -220,12 +220,15 @@ func (c Custom) CheckAuthentication(ctx context.Context, req *http.Request) bool
 			tid, _ := pkg.TenantIDFromContext(ctx)
 			*tid = valResult.TenantID
 
-			if len(valResult.AllowedLayers) > 0 {
+			if len(valResult.AllowedLayers) > 0 || len(valResult.AllowedLayerNames) > 0 {
 				limitLayers, _ := pkg.LimitLayersFromContext(ctx)
 				*limitLayers = true
 
 				allowedLayers, _ := pkg.AllowedLayersFromContext(ctx)
 				*allowedLayers = valResult.AllowedLayers
+
+				allowedLayerNames, _ := pkg.AllowedLayerNamesFromContext(ctx)
+				*allowedLayerNames = valResult.AllowedLayerNames
 			}
 			slog.Log(ctx, config.LevelTrace, "Custom auth passed", "result", valResult)
 

@@ -34,6 +34,9 @@ func Test_CopyAuthRestrictions(t *testing.T) {
 	allowedLayers, ok := pkg.AllowedLayersFromContext(from)
 	require.True(t, ok)
 	*allowedLayers = []string{"a", "b"}
+	allowedNames, ok := pkg.AllowedLayerNamesFromContext(from)
+	require.True(t, ok)
+	*allowedNames = []string{"c_1"}
 	partial, ok := pkg.LimitAreaPartialFromContext(from)
 	require.True(t, ok)
 	*partial = true
@@ -53,6 +56,8 @@ func Test_CopyAuthRestrictions(t *testing.T) {
 	assert.True(t, *newLimitLayers)
 	newAllowedLayers, _ := pkg.AllowedLayersFromContext(to)
 	assert.Equal(t, []string{"a", "b"}, *newAllowedLayers)
+	newAllowedNames, _ := pkg.AllowedLayerNamesFromContext(to)
+	assert.Equal(t, []string{"c_1"}, *newAllowedNames)
 	newPartial, _ := pkg.LimitAreaPartialFromContext(to)
 	assert.True(t, *newPartial)
 	newArea, _ := pkg.AllowedAreaFromContext(to)

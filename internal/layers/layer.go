@@ -696,6 +696,21 @@ func (l *Layer) IsPattern() bool {
 	return l.Config.Pattern != "" && l.Config.Pattern != l.Config.ID
 }
 
+func (l *Layer) ScopeAllows(ctx context.Context, layerName string) bool {
+	limitLayers, ok := pkg.LimitLayersFromContext(ctx)
+	if !ok || limitLayers == nil || !*limitLayers {
+		return true
+	}
+
+	return contextListContains(ctx, pkg.AllowedLayersFromContext, l.ID) ||
+		contextListContains(ctx, pkg.AllowedLayerNamesFromContext, layerName)
+}
+
+func contextListContains(ctx context.Context, get func(context.Context) (*[]string, bool), value string) bool {
+	list, ok := get(ctx)
+	return ok && list != nil && slices.Contains(*list, value)
+}
+
 // Called before the cache lookup so a cached tile can't bypass a zoom limit added later
 func (l *Layer) CheckZoomBounds(tileRequest pkg.TileRequest) error {
 	minZoom, maxZoom := zoomRange(l.metadata.Limits.MinZoom, l.metadata.Limits.MaxZoom)

@@ -335,9 +335,6 @@ layers:
 	assert.Equal(t, http.StatusOK, resp2.StatusCode)
 }
 
-// A custom auth that scopes the caller to a concrete name produced by a pattern layer must let
-// that exact sublayer through while still denying its siblings. The gate matches the pattern
-// layer's ID ("main"), not the requested concrete name, so this exercises the concrete-name path.
 func Test_TileHandler_ExecuteCustom_LayerScope_PatternSublayer(t *testing.T) {
 	cfg := config.DefaultConfig()
 	mainProvider := map[string]interface{}{"name": "static", "color": "FFF"}
@@ -354,7 +351,7 @@ func Test_TileHandler_ExecuteCustom_LayerScope_PatternSublayer(t *testing.T) {
     )
     func validate(token string) tilegroxy.ValidationResult {
     	if string(token) == "hunter2" {
-    		return tilegroxy.ValidationResult{Pass: true, Expiration: time.Now().Add(1 * time.Hour), UserID: "user", AllowedLayers: []string{"main_test"}}
+    		return tilegroxy.ValidationResult{Pass: true, Expiration: time.Now().Add(1 * time.Hour), UserID: "user", AllowedLayerNames: []string{"main_test"}}
     	}
     	return tilegroxy.ValidationResult{Pass: false, Expiration: time.Now().Add(1000 * time.Hour)}
     }`
@@ -390,8 +387,6 @@ func Test_TileHandler_ExecuteCustom_LayerScope_PatternSublayer(t *testing.T) {
 	assert.Equal(t, 401, serve("main_other", "hunter2"))
 }
 
-// The built-in jwt layerScope path maps a "tile/<name>" scope to a concrete name. When that name is
-// produced by a pattern layer the caller must still reach it, and only it.
 func Test_TileHandler_ExecuteJWT_LayerScope_PatternSublayer(t *testing.T) {
 	configRaw := `server:
   port: 12350
@@ -400,8 +395,7 @@ Authentication:
   Algorithm: HS256
   Key: hunter2
   MaxExpiration: 4294967295
-  LayerScope: true
-  ScopePrefix: "tile/"
+  ScopeLayerNamePrefix: "tile/"
 layers:
   - id: scoped
     pattern: "te{x}t"
@@ -416,7 +410,7 @@ layers:
 	handler, err := newTileHandler(newGenerationHolder(testServing(&cfg, auth, lg)))
 	require.NoError(t, err)
 
-	// Valid JWT with scope=tile/test -> AllowedLayers=["test"]
+	// Valid JWT with scope=tile/test -> AllowedLayerNames=["test"]
 	const scopeTestToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJzdWJqZWN0IiwiYXVkIjoiYXVkaWVuY2UiLCJpc3MiOiJpc3N1ZXIiLCJzY29wZSI6InRpbGUvdGVzdCIsIm5hbWUiOiJKb2huIERvZSIsImlhdCI6MTUxNjIzOTAyMiwiZXhwIjo0Mjk0OTY3Mjk1fQ.j_-4ERnaVdkscbfjMKavieAtVH7GhZIBr5kwnKNHEAI"
 
 	serve := func(layer, bearer string) int {

@@ -29,6 +29,7 @@ const reqKey = "req"
 const startTimeKey = "startTime"
 const limitLayersKey = "limitLayers"
 const allowedLayersKey = "allowedLayers"
+const allowedLayerNamesKey = "allowedLayerNames"
 const limitAreaPartialKey = "limitAreaPartial"
 const allowedAreaKey = "allowedArea"
 const userIDKey = "user"
@@ -54,6 +55,7 @@ func NewRequestContext(req *http.Request) context.Context {
 	ctx = context.WithValue(ctx, startTimeKey, time.Now())
 	ctx = context.WithValue(ctx, limitLayersKey, new(false))
 	ctx = context.WithValue(ctx, allowedLayersKey, &([]string{}))
+	ctx = context.WithValue(ctx, allowedLayerNamesKey, &([]string{}))
 	ctx = context.WithValue(ctx, limitAreaPartialKey, new(false))
 	ctx = context.WithValue(ctx, allowedAreaKey, &Bounds{})
 	ctx = context.WithValue(ctx, userIDKey, new(""))
@@ -99,9 +101,15 @@ func LimitLayersFromContext(ctx context.Context) (*bool, bool) {
 	return u, ok
 }
 
-// Layers allowed via auth
+// Layer IDs allowed via auth
 func AllowedLayersFromContext(ctx context.Context) (*[]string, bool) {
 	u, ok := ctx.Value(allowedLayersKey).(*[]string)
+	return u, ok
+}
+
+// Requested layer names allowed via auth, letting a pattern layer be granted one name at a time
+func AllowedLayerNamesFromContext(ctx context.Context) (*[]string, bool) {
+	u, ok := ctx.Value(allowedLayerNamesKey).(*[]string)
 	return u, ok
 }
 
@@ -171,6 +179,7 @@ func SetIdentity(ctx context.Context, userID, tenantID string) {
 func CopyAuthRestrictions(from, to context.Context) {
 	copyPtr(from, to, LimitLayersFromContext)
 	copyPtr(from, to, AllowedLayersFromContext)
+	copyPtr(from, to, AllowedLayerNamesFromContext)
 	copyPtr(from, to, LimitAreaPartialFromContext)
 	copyPtr(from, to, AllowedAreaFromContext)
 	copyPtr(from, to, UserIDFromContext)

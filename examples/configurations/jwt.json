@@ -9,8 +9,7 @@
         "name": "jwt",
         "key": "hunter2",
         "algorithm": "HS256",
-        "LayerScope": true,
-        "ScopePrefix": "tile/",
+        "ScopeLayerIDPrefix": "tile/",
         "ExpectedIssuer": "http://some.example.com",
         "UserId": "name",
         "MaxExpiration": 10000000000

@@ -164,20 +164,6 @@ func (p publicURLParts) build(path string) string {
 	return p.scheme + "://" + p.host + p.prefix + path
 }
 
-// Mirrors the accessors LayerGroup.checkPermission uses to gate tile requests
-func layerRestriction(ctx context.Context) (bool, []string) {
-	ctxLimitLayers, ok := pkg.LimitLayersFromContext(ctx)
-	limited := ok && ctxLimitLayers != nil && *ctxLimitLayers
-
-	var allowed []string
-	ctxAllowedLayers, ok := pkg.AllowedLayersFromContext(ctx)
-	if ok && ctxAllowedLayers != nil {
-		allowed = *ctxAllowedLayers
-	}
-
-	return limited, allowed
-}
-
 // Nil when the caller isn't restricted to an area
 func areaRestriction(ctx context.Context) *pkg.Bounds {
 	ctxAllowedArea, ok := pkg.AllowedAreaFromContext(ctx)
@@ -225,21 +211,20 @@ func (h *tileJSONHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	limitLayers, allowed := layerRestriction(ctx)
 	allowedArea := areaRestriction(ctx)
 
 	publicURLs := resolvePublicURLs(w, req, cur.serverCfg)
 	tilePathPrefix := cur.tilePathPrefix()
 
 	if h.index {
-		serveIndex(w, cur, publicURLs[0], tilePathPrefix, limitLayers, allowed)
+		serveIndex(ctx, w, cur, publicURLs[0], tilePathPrefix)
 		return
 	}
 
-	serveDocument(ctx, w, req, cur, publicURLs, tilePathPrefix, limitLayers, allowed, allowedArea)
+	serveDocument(ctx, w, req, cur, publicURLs, tilePathPrefix, allowedArea)
 }
 
-func serveIndex(w http.ResponseWriter, cur *generation, publicURL publicURLParts, tilePathPrefix string, limitLayers bool, allowed []string) {
+func serveIndex(ctx context.Context, w http.ResponseWriter, cur *generation, publicURL publicURLParts, tilePathPrefix string) {
 	entries := make([]tileJSONIndexEntry, 0)
 
 	for _, l := range cur.layerGroup().Layers() {
@@ -248,7 +233,7 @@ func serveIndex(w http.ResponseWriter, cur *generation, publicURL publicURLParts
 		}
 
 		for _, name := range l.TileJSONNames() {
-			if limitLayers && !layerNameAllowed(name, l.ID, allowed) {
+			if !l.ScopeAllows(ctx, name) {
 				continue
 			}
 
@@ -262,7 +247,7 @@ func serveIndex(w http.ResponseWriter, cur *generation, publicURL publicURLParts
 	writeJSON(w, http.StatusOK, entries)
 }
 
-func serveDocument(ctx context.Context, w http.ResponseWriter, req *http.Request, cur *generation, publicURLs []publicURLParts, tilePathPrefix string, limitLayers bool, allowed []string, allowedArea *pkg.Bounds) {
+func serveDocument(ctx context.Context, w http.ResponseWriter, req *http.Request, cur *generation, publicURLs []publicURLParts, tilePathPrefix string, allowedArea *pkg.Bounds) {
 	pathValue := req.PathValue("layerjson")
 	name, ok := strings.CutSuffix(pathValue, ".json")
 	if !ok {
@@ -276,7 +261,7 @@ func serveDocument(ctx context.Context, w http.ResponseWriter, req *http.Request
 		return
 	}
 
-	if limitLayers && !layerNameAllowed(name, l.ID, allowed) {
+	if !l.ScopeAllows(ctx, name) {
 		writeError(ctx, w, &cur.errCfg, pkg.UnauthorizedError{Message: "Denying access to non-allowed layer"}, config.DataTypeUnknown)
 		return
 	}
@@ -288,14 +273,4 @@ func serveDocument(ctx context.Context, w http.ResponseWriter, req *http.Request
 	doc := l.BuildTileJSON(name, tilesURLs, allowedArea)
 
 	writeJSON(w, http.StatusOK, doc)
-}
-
-// Names matched by a pattern aren't layer IDs, so scope checks fall back to the ID like tile requests do
-func layerNameAllowed(name string, layerID string, allowed []string) bool {
-	for _, a := range allowed {
-		if a == name || a == layerID {
-			return true
-		}
-	}
-	return false
 }

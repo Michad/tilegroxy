@@ -157,7 +157,9 @@ The xref:configuration::cache/disk.adoc[disk], xref:configuration::cache/s3.adoc
 
 == Authorization
 
-When authentication restricts a token to a set of layers, with the JWT xref:configuration::authentication/jwt.adoc[`layerScope`] option or `AllowedLayers` in xref:configuration::authentication/custom.adoc[custom authentication], a pattern layer can be named in either of two ways. An entry matching the layer's `id` grants access to every name the pattern accepts. An entry matching a concrete name, such as `noaa_poststorm_20230902a`, grants access to just that one. This is the same name matching used for xref:tilejson.adoc[TileJSON] and the preview endpoint.
+When authentication restricts a token to a set of layers, a pattern layer can be granted in either of two ways. A layer ID, from the JWT xref:configuration::authentication/jwt.adoc[`scopeLayerIDPrefix`] option or `AllowedLayers` in xref:configuration::authentication/custom.adoc[custom authentication], grants access to every name the pattern accepts. A layer name, from the JWT `scopeLayerNamePrefix` option or `AllowedLayerNames` in custom authentication, is compared against the name in the request and grants access to just that one, such as `noaa_poststorm_20230902a`. A request is allowed if either one grants it. The same rules apply to xref:tilejson.adoc[TileJSON] and the preview endpoint.
+
+IDs and names are kept apart so one is never mistaken for the other. If another layer's pattern accepts `main`, a request for `main` goes to that other layer, so a grant of the ID `main` does not allow it.
 
 == Security
 

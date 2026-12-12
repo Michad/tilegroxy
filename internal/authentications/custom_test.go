@@ -123,6 +123,29 @@ func validate(token string) tilegroxy.ValidationResult {
 	assert.Equal(t, "tenant-1", *tenantID)
 }
 
+func Test_CustomAuthValidate_AllowedLayerNamesLimitsLayers(t *testing.T) {
+	script := `
+func validate(token string) tilegroxy.ValidationResult {
+	return tilegroxy.ValidationResult{Pass: true, Expiration: time.Now().Add(time.Hour), AllowedLayerNames: []string{"main_a"}}
+}
+`
+	a := buildCustomAuthFromScript(t, script)
+
+	req, err := http.NewRequest(http.MethodGet, "http://127.0.0.1/tiles/layer/0/0/0", nil)
+	require.NoError(t, err)
+	req.Header["Authorization"] = []string{"sometoken"}
+
+	ctx := pkg.BackgroundContext()
+	require.True(t, a.CheckAuthentication(ctx, req))
+
+	limitLayers, _ := pkg.LimitLayersFromContext(ctx)
+	allowedLayers, _ := pkg.AllowedLayersFromContext(ctx)
+	allowedNames, _ := pkg.AllowedLayerNamesFromContext(ctx)
+	assert.True(t, *limitLayers)
+	assert.Empty(t, *allowedLayers)
+	assert.Equal(t, []string{"main_a"}, *allowedNames)
+}
+
 func Test_CustomAuthValidate_TenantOptional(t *testing.T) {
 	// The tenant must stay at its default rather than panic or read as "authenticated but tenantless"
 	script := `
