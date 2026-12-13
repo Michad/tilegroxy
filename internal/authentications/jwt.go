@@ -174,7 +174,6 @@ func (s JWTRegistration) Initialize(configAny any, deps authentication.Authentic
 	return &JWT{JWTConfig: config, scopeIDs: scopeIDs, scopeNames: scopeEnabled(config.ScopeLayerNameEnabled, config.ScopeLayerNamePrefix), cache: cache, keys: keys, errorMessages: deps.ErrorMessages}, nil
 }
 
-// Maps the deprecated LayerScope and ScopePrefix onto their replacements. ScopePrefix alone never enabled ID scopes
 func resolveScopeLayerIDs(cfg JWTConfig, errorMessages config.ErrorMessages) (string, bool, error) {
 	if cfg.ScopePrefix != "" && cfg.ScopeLayerIDPrefix != "" {
 		return "", false, fmt.Errorf(errorMessages.ParamsMutuallyExclusive, "authentication.scopeprefix", "authentication.scopelayeridprefix")
@@ -316,7 +315,6 @@ func (r cachedAuthResult) apply(ctx context.Context) {
 	}
 }
 
-// Captures what validation set on ctx so apply can replay it on a cache hit
 func resultFromContext(ctx context.Context, exp jwt.NumericDate) cachedAuthResult {
 	result := cachedAuthResult{expiration: exp}
 	if ctxLimitLayers, ok := pkg.LimitLayersFromContext(ctx); ok {

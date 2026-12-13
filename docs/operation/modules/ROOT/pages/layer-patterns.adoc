@@ -157,9 +157,9 @@ The xref:configuration::cache/disk.adoc[disk], xref:configuration::cache/s3.adoc
 
 == Authorization
 
-When authentication restricts a token to a set of layers, a pattern layer can be granted in either of two ways. A layer ID, from the JWT xref:configuration::authentication/jwt.adoc[`scopeLayerIDPrefix`] option or `AllowedLayers` in xref:configuration::authentication/custom.adoc[custom authentication], grants access to every name the pattern accepts. A layer name, from the JWT `scopeLayerNamePrefix` option or `AllowedLayerNames` in custom authentication, is compared against the name in the request and grants access to just that one, such as `noaa_poststorm_20230902a`. A request is allowed if either one grants it. The same rules apply to xref:tilejson.adoc[TileJSON] and the preview endpoint.
+The configured xref:configuration::authentication/index.adoc[Authentication] can limit a request to certain layers, either by evaluated name (using the same pattern rules as above) or explicitly by ID. The same rules apply to tile requests, xref:tilejson.adoc[TileJSON], and the preview endpoint.
 
-IDs and names are kept apart so one is never mistaken for the other. If another layer's pattern accepts `main`, a request for `main` goes to that other layer, so a grant of the ID `main` does not allow it.
+An ID grant applies to every name the pattern accepts, while a name grant only applies to that exact layer name. IDs come from the JWT xref:configuration::authentication/jwt.adoc[`scopeLayerIDPrefix`] option or `AllowedLayers` in xref:configuration::authentication/custom.adoc[custom authentication] and names come from the JWT `scopeLayerNamePrefix` option or `AllowedLayerNames` in custom authentication.
 
 == Security
 
