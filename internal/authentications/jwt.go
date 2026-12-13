@@ -38,23 +38,25 @@ const defaultLeeway = 5 * time.Second
 var errInvalidJWT = errors.New("invalid JWT")
 
 type JWTConfig struct {
-	CacheSize            uint16      // Configures the size of the cache of already verified JWTs to avoid re-verifying keys for every token. Expiration still applies. Set to 0 to disable. Defaults to 0
-	Key                  string      // The key for verifying the signature. The public key if using asymmetric signing. Required unless JWKS is supplied
-	Algorithm            string      // Deprecated: use Algorithms. Retained so existing configurations keep working
-	Algorithms           []string    // Algorithms to allow for JWT signatures. Required
-	JWKS                 *JWKSConfig // Fetch verification keys from a remote JWKS endpoint instead of Key
-	HeaderName           string      // The header to extract the JWT from. If this is "Authorization" it removes the "Bearer " from the start. Defaults to "Authorization"
-	MaxExpiration        uint32      // How many seconds from now can the expiration be. JWTs more than X seconds from now will result in a 401. Defaults to 1 day
-	ExpectedAudience     string      // If specified, require the "aud" grant to be this string
-	ExpectedSubject      string      // If specified, require the "sub" grant to be this string
-	ExpectedIssuer       string      // If specified, require the "iss" grant to be this string
-	ExpectedScope        string      // If specified, require the "scope" grant to contain this string.
-	LayerScope           bool        // Deprecated: use ScopeLayerIDPrefix or ScopeLayerNamePrefix. Retained so existing configurations keep working
-	ScopePrefix          string      // Deprecated: use ScopeLayerIDPrefix. Only applies when LayerScope is true
-	ScopeLayerIDPrefix   string      // Scopes starting with this grant access to the layer ID after it. Empty disables
-	ScopeLayerNamePrefix string      // Scopes starting with this grant access to the layer name after it. Empty disables
-	UserID               string      // Use the specified grant as the user identifier. Defaults to sub
-	TenantID             string      // Use the specified grant as the tenant identifier. Defaults to tid
+	CacheSize             uint16      // Configures the size of the cache of already verified JWTs to avoid re-verifying keys for every token. Expiration still applies. Set to 0 to disable. Defaults to 0
+	Key                   string      // The key for verifying the signature. The public key if using asymmetric signing. Required unless JWKS is supplied
+	Algorithm             string      // Deprecated: use Algorithms. Retained so existing configurations keep working
+	Algorithms            []string    // Algorithms to allow for JWT signatures. Required
+	JWKS                  *JWKSConfig // Fetch verification keys from a remote JWKS endpoint instead of Key
+	HeaderName            string      // The header to extract the JWT from. If this is "Authorization" it removes the "Bearer " from the start. Defaults to "Authorization"
+	MaxExpiration         uint32      // How many seconds from now can the expiration be. JWTs more than X seconds from now will result in a 401. Defaults to 1 day
+	ExpectedAudience      string      // If specified, require the "aud" grant to be this string
+	ExpectedSubject       string      // If specified, require the "sub" grant to be this string
+	ExpectedIssuer        string      // If specified, require the "iss" grant to be this string
+	ExpectedScope         string      // If specified, require the "scope" grant to contain this string.
+	LayerScope            bool        // Deprecated: use ScopeLayerIDEnabled. Retained so existing configurations keep working
+	ScopePrefix           string      // Deprecated: use ScopeLayerIDPrefix. Unlike it, doesn't enable ID scopes on its own
+	ScopeLayerIDPrefix    string      // Scopes starting with this grant access to the layer ID after it
+	ScopeLayerIDEnabled   *bool       // Whether scopes grant layer IDs. Defaults to whether ScopeLayerIDPrefix is set
+	ScopeLayerNamePrefix  string      // Scopes starting with this grant access to the layer name after it
+	ScopeLayerNameEnabled *bool       // Whether scopes grant layer names. Defaults to whether ScopeLayerNamePrefix is set
+	UserID                string      // Use the specified grant as the user identifier. Defaults to sub
+	TenantID              string      // Use the specified grant as the tenant identifier. Defaults to tid
 }
 
 // A cache hit must replay all of this, not just check expiration, or the token's restrictions are silently dropped
@@ -71,7 +73,8 @@ type cachedAuthResult struct {
 
 type JWT struct {
 	JWTConfig
-	scopeIDs      bool // Separate from ScopeLayerIDPrefix since LayerScope allows an empty prefix
+	scopeIDs      bool
+	scopeNames    bool
 	cache         *lookupCache[cachedAuthResult]
 	keys          *keySet
 	errorMessages config.ErrorMessages
@@ -101,7 +104,7 @@ func (s JWTRegistration) Initialize(configAny any, deps authentication.Authentic
 	}
 	config.Algorithms = algorithms
 
-	scopeLayerIDPrefix, scopeIDs, err := resolveScopeLayerIDPrefix(config, deps.ErrorMessages)
+	scopeLayerIDPrefix, scopeIDs, err := resolveScopeLayerIDs(config, deps.ErrorMessages)
 	if err != nil {
 		return nil, err
 	}
@@ -168,37 +171,43 @@ func (s JWTRegistration) Initialize(configAny any, deps authentication.Authentic
 		return nil, err
 	}
 
-	return &JWT{JWTConfig: config, scopeIDs: scopeIDs, cache: cache, keys: keys, errorMessages: deps.ErrorMessages}, nil
+	return &JWT{JWTConfig: config, scopeIDs: scopeIDs, scopeNames: scopeEnabled(config.ScopeLayerNameEnabled, config.ScopeLayerNamePrefix), cache: cache, keys: keys, errorMessages: deps.ErrorMessages}, nil
 }
 
-// Maps the deprecated LayerScope and ScopePrefix onto ScopeLayerIDPrefix, keeping LayerScope's meaning of an empty prefix
-func resolveScopeLayerIDPrefix(cfg JWTConfig, errorMessages config.ErrorMessages) (string, bool, error) {
+// Maps the deprecated LayerScope and ScopePrefix onto their replacements. ScopePrefix alone never enabled ID scopes
+func resolveScopeLayerIDs(cfg JWTConfig, errorMessages config.ErrorMessages) (string, bool, error) {
 	if cfg.ScopePrefix != "" && cfg.ScopeLayerIDPrefix != "" {
 		return "", false, fmt.Errorf(errorMessages.ParamsMutuallyExclusive, "authentication.scopeprefix", "authentication.scopelayeridprefix")
 	}
 
-	if cfg.LayerScope && cfg.ScopeLayerIDPrefix != "" {
-		return "", false, fmt.Errorf(errorMessages.ParamsMutuallyExclusive, "authentication.layerscope", "authentication.scopelayeridprefix")
+	if cfg.LayerScope && cfg.ScopeLayerIDEnabled != nil {
+		return "", false, fmt.Errorf(errorMessages.ParamsMutuallyExclusive, "authentication.layerscope", "authentication.scopelayeridenabled")
 	}
 
-	if cfg.LayerScope && cfg.ScopeLayerNamePrefix != "" {
-		return "", false, fmt.Errorf(errorMessages.ParamsMutuallyExclusive, "authentication.layerscope", "authentication.scopelayernameprefix")
-	}
-
+	prefix := cfg.ScopeLayerIDPrefix
 	if cfg.ScopePrefix != "" {
 		deprecation.WarnConfig("authentication.scopeprefix", "authentication.scopelayeridprefix", deprecation.NextMajorVersion)
+		prefix = cfg.ScopePrefix
 	}
 
 	if cfg.LayerScope {
-		deprecation.WarnConfig("authentication.layerscope", "authentication.scopelayeridprefix", deprecation.NextMajorVersion)
-		return cfg.ScopePrefix, true, nil
+		deprecation.WarnConfig("authentication.layerscope", "authentication.scopelayeridenabled", deprecation.NextMajorVersion)
+		return prefix, true, nil
 	}
 
-	return cfg.ScopeLayerIDPrefix, cfg.ScopeLayerIDPrefix != "", nil
+	return prefix, scopeEnabled(cfg.ScopeLayerIDEnabled, cfg.ScopeLayerIDPrefix), nil
+}
+
+func scopeEnabled(enabled *bool, prefix string) bool {
+	if enabled != nil {
+		return *enabled
+	}
+
+	return prefix != ""
 }
 
 func (c JWT) limitsLayers() bool {
-	return c.scopeIDs || c.ScopeLayerNamePrefix != ""
+	return c.scopeIDs || c.scopeNames
 }
 
 // Reconciles the deprecated Algorithm with Algorithms. Setting both is an error so no operator guesses which won
@@ -519,7 +528,7 @@ func (c JWT) validateScope(ctx context.Context, rawClaim jwt.MapClaims) bool {
 			*ctxAllowedLayers = append(*ctxAllowedLayers, scopesWithPrefix(scopeSplit, c.ScopeLayerIDPrefix)...)
 		}
 
-		if c.ScopeLayerNamePrefix != "" {
+		if c.scopeNames {
 			ctxAllowedNames, _ := pkg.AllowedLayerNamesFromContext(ctx)
 			*ctxAllowedNames = append(*ctxAllowedNames, scopesWithPrefix(scopeSplit, c.ScopeLayerNamePrefix)...)
 		}

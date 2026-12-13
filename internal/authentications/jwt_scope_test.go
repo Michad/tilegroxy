@@ -77,6 +77,13 @@ func TestJwtScopePrefixes(t *testing.T) {
 		{"deprecated prefix", JWTConfig{LayerScope: true, ScopePrefix: "layer/"}, layerRestrictions{limit: true, ids: []string{"a", "c"}, names: []string{}}},
 		{"deprecated empty prefix", JWTConfig{LayerScope: true}, layerRestrictions{limit: true, ids: []string{"layer/a", "name/b", "layer/c", "other"}, names: []string{}}},
 		{"deprecated prefix without LayerScope", JWTConfig{ScopePrefix: "layer/"}, layerRestrictions{ids: []string{}, names: []string{}}},
+		{"deprecated prefix with ID enabled", JWTConfig{ScopePrefix: "layer/", ScopeLayerIDEnabled: new(true)}, layerRestrictions{limit: true, ids: []string{"a", "c"}, names: []string{}}},
+		{"deprecated LayerScope with ID prefix", JWTConfig{LayerScope: true, ScopeLayerIDPrefix: "layer/"}, layerRestrictions{limit: true, ids: []string{"a", "c"}, names: []string{}}},
+		{"deprecated LayerScope with name prefix", JWTConfig{LayerScope: true, ScopePrefix: "layer/", ScopeLayerNamePrefix: "name/"}, layerRestrictions{limit: true, ids: []string{"a", "c"}, names: []string{"b"}}},
+		{"ID enabled without prefix", JWTConfig{ScopeLayerIDEnabled: new(true)}, layerRestrictions{limit: true, ids: []string{"layer/a", "name/b", "layer/c", "other"}, names: []string{}}},
+		{"name enabled without prefix", JWTConfig{ScopeLayerNameEnabled: new(true)}, layerRestrictions{limit: true, ids: []string{}, names: []string{"layer/a", "name/b", "layer/c", "other"}}},
+		{"ID disabled despite prefix", JWTConfig{ScopeLayerIDPrefix: "layer/", ScopeLayerIDEnabled: new(false)}, layerRestrictions{ids: []string{}, names: []string{}}},
+		{"name disabled despite prefix", JWTConfig{ScopeLayerIDPrefix: "layer/", ScopeLayerNamePrefix: "name/", ScopeLayerNameEnabled: new(false)}, layerRestrictions{limit: true, ids: []string{"a", "c"}, names: []string{}}},
 	}
 
 	for _, tc := range tests {
@@ -105,8 +112,8 @@ func TestJwtScopeLayerNamePrefix_RequiresScopeClaim(t *testing.T) {
 func TestJwtScopePrefixes_DeprecatedConflicts(t *testing.T) {
 	tests := []JWTConfig{
 		{ScopePrefix: "a/", ScopeLayerIDPrefix: "b/"},
-		{LayerScope: true, ScopeLayerIDPrefix: "b/"},
-		{LayerScope: true, ScopeLayerNamePrefix: "b/"},
+		{LayerScope: true, ScopeLayerIDEnabled: new(true)},
+		{LayerScope: true, ScopeLayerIDEnabled: new(false)},
 	}
 
 	for _, cfg := range tests {
