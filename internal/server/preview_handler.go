@@ -109,8 +109,7 @@ func (h *previewHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	limitLayers, allowed := layerRestriction(ctx)
-	if limitLayers && !layerNameAllowed(name, l.ID, allowed) {
+	if !l.ScopeAllows(ctx, name) {
 		writeError(ctx, w, &cur.errCfg, pkg.UnauthorizedError{Message: "Denying access to non-allowed layer"}, config.DataTypeUnknown)
 		return
 	}

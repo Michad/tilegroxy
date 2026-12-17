@@ -36,8 +36,7 @@
     ],
     "expectedissuer": "https://auth.example.com",
     "tenantid": "org_id",
-    "layerscope": true,
-    "scopeprefix": "tiles/"
+    "scopelayeridprefix": "tiles/"
   },
   "cache": [
     {

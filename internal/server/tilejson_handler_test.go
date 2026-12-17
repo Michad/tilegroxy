@@ -315,6 +315,46 @@ func Test_TileJSONHandler_LayerScope_RestrictsIndexAndDocument(t *testing.T) {
 	assert.Equal(t, http.StatusOK, res3.StatusCode)
 }
 
+func Test_TileJSONHandler_LayerScope_IDsAndNames(t *testing.T) {
+	cfg := config.DefaultConfig()
+	cfg.Server.TileJSON.Enabled = true
+	cfg.Layers = []config.LayerConfig{
+		{ID: "decoy", Pattern: "main", Examples: []string{"main"}, Provider: map[string]interface{}{"name": "static", "color": "FFF"}},
+		{ID: "main", Pattern: "main_{a}", Examples: []string{"main_a", "main_b"}, Provider: map[string]interface{}{"name": "static", "color": "FFF"}},
+	}
+
+	ent := buildTileJSONTestServing(t, cfg)
+	indexHandler := newTileJSONHandler(newGenerationHolder(ent), true)
+
+	listed := func(ids, names []string) []string {
+		ctx := pkg.BackgroundContext()
+		limitLayers, _ := pkg.LimitLayersFromContext(ctx)
+		*limitLayers = true
+		allowedLayers, _ := pkg.AllowedLayersFromContext(ctx)
+		*allowedLayers = ids
+		allowedNames, _ := pkg.AllowedLayerNamesFromContext(ctx)
+		*allowedNames = names
+
+		req := httptest.NewRequest(http.MethodGet, "http://example.com/tilejson.json", nil).WithContext(ctx)
+		w := httptest.NewRecorder()
+		indexHandler.ServeHTTP(w, req)
+		res := w.Result()
+		defer func() { require.NoError(t, res.Body.Close()) }()
+
+		var entries []tileJSONIndexEntry
+		require.NoError(t, json.NewDecoder(res.Body).Decode(&entries))
+		result := make([]string, 0, len(entries))
+		for _, e := range entries {
+			result = append(result, e.Name)
+		}
+		return result
+	}
+
+	assert.Equal(t, []string{"main_a", "main_b"}, listed([]string{"main"}, nil))
+	assert.Equal(t, []string{"main"}, listed(nil, []string{"main"}))
+	assert.Equal(t, []string{"main_b"}, listed(nil, []string{"main_b"}))
+}
+
 func Test_TileJSONHandler_AllowedArea_IntersectsBounds(t *testing.T) {
 	cfg := config.DefaultConfig()
 	cfg.Server.TileJSON.Enabled = true

@@ -23,7 +23,7 @@ include::example$multi-tenant.yml[]
 . One Redis connection pool serves both caches and one PostgreSQL pool serves analytics.  See xref:configuration::datastores/index.adoc[Datastores]. @/datastores/
 . The public key of the identity provider, read from an environment variable.  The private key never needs to reach tilegroxy. @/key/
 . The token claim holding the organization.  Everything tenant-aware below reads the value of this claim. @/tenantid/
-. A token only grants the layers listed in its `scope` claim with the `tiles/` prefix.  A scope of `tiles/basemap tiles/survey` allows those two layers and nothing else.  See xref:configuration::authentication/jwt.adoc[JWT]. @/layerscope/
+. A token only grants the layers listed in its `scope` claim with the `tiles/` prefix.  A scope of `tiles/basemap tiles/survey` allows those two layers and nothing else.  See xref:configuration::authentication/jwt.adoc[JWT]. @/scopelayeridprefix/
 . The first cache in the list is the default, so layers that don't name a cache share this one.  A basemap tile fetched for one organization is served from cache to the next. @/id"?: "?shared/
 . Adds the tenant to every cache key, so each organization's tiles are stored separately.  The `keyprefix` keeps both caches apart within the same Redis database.  See xref:configuration::cache/tenant.adoc[Tenant]. @/name"?: "?tenant/
 . Records the organization on each event alongside the user ID, so usage can be billed per tenant.  The `tile_events` table must be created ahead of time as described in xref:configuration::analytics/postgresql.adoc[PostgreSQL]. @/fields/

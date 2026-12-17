@@ -44,7 +44,7 @@ A xref:configuration::provider/custom.adoc[custom] provider receives the same re
 
 CAUTION: Never use a layer `pattern` to pick the tenant, such as `+imagery_{org}+`, as that is easily spoofed.
 
-NOTE: To give tenants access to different sets of layers, use the JWT `layerScope` option or `AllowedLayers` in custom authentication. 
+NOTE: To give tenants access to different sets of layers, use the JWT `scopeLayerIDPrefix` and `scopeLayerNamePrefix` options or `AllowedLayers` and `AllowedLayerNames` in custom authentication. 
 
 == Caching
 

@@ -155,6 +155,12 @@ Tiles are cached under the layer name from the request, not the `id`. Every dist
 
 The xref:configuration::cache/disk.adoc[disk], xref:configuration::cache/s3.adoc[S3], and xref:configuration::cache/memcached.adoc[memcached] caches replace any character other than letters, digits, `-`, and `.` with `_` before using the name in a key. This keeps a request from escaping the cache directory or adding path segments to an object key. The tradeoff is that names differing only in those characters share entries: `a b` and `a/b` both become `a_b`. A tight `paramValidator` avoids this.
 
+== Authorization
+
+The configured xref:configuration::authentication/index.adoc[Authentication] can limit a request to certain layers, either by evaluated name (using the same pattern rules as above) or explicitly by ID. The same rules apply to tile requests, xref:tilejson.adoc[TileJSON], and the preview endpoint.
+
+An ID grant applies to every name the pattern accepts, while a name grant only applies to that exact layer name. IDs come from the JWT xref:configuration::authentication/jwt.adoc[`scopeLayerIDPrefix`] option or `AllowedLayers` in xref:configuration::authentication/custom.adoc[custom authentication] and names come from the JWT `scopeLayerNamePrefix` option or `AllowedLayerNames` in custom authentication.
+
 == Security
 
 Placeholder values come straight from the request, so they are User input and should be treated as hostile. Escaping in Proxy and CGI and prepared statements in PostGIS protect against the most direct injection, but they don't stop a User from asking your upstream for something you didn't intend to serve.

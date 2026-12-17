@@ -57,7 +57,7 @@ JSON::
 | Validate it matches a specific value
 
 | scope
-| Validate it contains a specific scope OR ensure a given prefix plus the layer in the current request is contained in scope
+| Validate it contains a specific scope OR ensure a given prefix plus the layer ID or name in the current request is contained in scope
 
 | geohash
 | Validate the current tile being requested is partially contained in https://en.wikipedia.org/wiki/Geohash[the geohash]. See the xref:provider/crop.adoc[crop provider] to limit raster imagery layers to precise areas
@@ -122,17 +122,29 @@ JSON::
 | No
 | None
 
-| LayerScope
-| If true the `scope` claim is used to whitelist access to layers
-| bool
-| No
-| false
-
-| ScopePrefix
-| If true this prefix indicates scopes to use. For example a prefix of `tile/` will mean a scope of `tile/test` grants access to `test`. Doesn't impact ExpectedScope
+| ScopeLayerIDPrefix
+| If set, the `scope` claim limits which layers can be accessed. A scope starting with this prefix grants access to the layer whose `id` follows it. For example a prefix of `tile/` means a scope of `tile/test` grants access to the layer with ID `test`, including every name its pattern accepts. Doesn't impact ExpectedScope
 | string
 | No
-| Empty string
+| None
+
+| ScopeLayerIDEnabled
+| Whether scopes grant access to layer IDs as described in ScopeLayerIDPrefix. Set to true without a prefix to treat every scope as a layer ID
+| bool
+| No
+| true if `ScopeLayerIDPrefix` is set, otherwise false
+
+| ScopeLayerNamePrefix
+| If set, the `scope` claim limits which layers can be accessed. A scope starting with this prefix grants access to the layer name that follows it, as it appears in the request. For a pattern layer this grants one name rather than the whole layer. See xref:operation::layer-patterns.adoc#authorization[Layer Patterns]. Can be combined with ScopeLayerIDPrefix, in which case either kind of scope grants access. Doesn't impact ExpectedScope
+| string
+| No
+| None
+
+| ScopeLayerNameEnabled
+| Whether scopes grant access to layer names as described in ScopeLayerNamePrefix. Set to true without a prefix to treat every scope as a layer name
+| bool
+| No
+| true if `ScopeLayerNamePrefix` is set, otherwise false
 
 | UserId
 | Use the specified claim as the user identifier. By default this primarily allows identifying who made a request in logs/analytics, however custom providers can use this for more bespoke use cases.

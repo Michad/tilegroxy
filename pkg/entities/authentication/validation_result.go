@@ -26,6 +26,8 @@ type ValidationResult struct {
 	UserID string
 	// The user's tenant or organization. By default only used for logging and analytics
 	TenantID string
-	// Layer IDs this token may access. Empty allows all layers
+	// Layer IDs this token may access. Empty, along with AllowedLayerNames, allows all layers
 	AllowedLayers []string
+	// Requested layer names this token may access, such as one name a pattern layer accepts
+	AllowedLayerNames []string
 }

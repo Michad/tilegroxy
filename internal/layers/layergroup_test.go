@@ -176,6 +176,71 @@ func Test_ValidateRefs_DanglingTarget(t *testing.T) {
 	require.Contains(t, err.Error(), "unknown layer")
 }
 
+func scopedContext(ids []string, names []string) context.Context {
+	ctx := pkg.BackgroundContext()
+	limitLayers, _ := pkg.LimitLayersFromContext(ctx)
+	*limitLayers = true
+	allowedLayers, _ := pkg.AllowedLayersFromContext(ctx)
+	*allowedLayers = ids
+	allowedNames, _ := pkg.AllowedLayerNamesFromContext(ctx)
+	*allowedNames = names
+	return ctx
+}
+
+func Test_CheckAccess_LayerScope_IDsAndNames(t *testing.T) {
+	layers := []config.LayerConfig{
+		{ID: "main", Pattern: "main_{a}", Provider: staticProvider()},
+	}
+
+	lg, err := ConstructLayerGroup(context.Background(), config.Config{Layers: layers}, nil, nil, nil, nil)
+	require.NoError(t, err)
+
+	tests := []struct {
+		name    string
+		ids     []string
+		names   []string
+		request string
+		allowed bool
+	}{
+		{"ID grants every name", []string{"main"}, nil, "main_b", true},
+		{"name grants itself", nil, []string{"main_a"}, "main_a", true},
+		{"name doesn't grant siblings", nil, []string{"main_a"}, "main_b", false},
+		{"name list isn't checked against IDs", nil, []string{"main"}, "main_a", false},
+		{"ID list isn't checked against names", []string{"main_a"}, nil, "main_a", false},
+		{"either list can grant", []string{"other"}, []string{"main_a"}, "main_a", true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := lg.CheckAccess(scopedContext(tc.ids, tc.names), pkg.TileRequest{LayerName: tc.request, Z: 1, X: 1, Y: 1})
+			if tc.allowed {
+				require.NoError(t, err)
+			} else {
+				require.ErrorContains(t, err, "non-allowed layer")
+			}
+		})
+	}
+}
+
+func Test_CheckAccess_LayerScope_IDShadowedByPattern(t *testing.T) {
+	layers := []config.LayerConfig{
+		{ID: "decoy", Pattern: "main", Provider: staticProvider()},
+		{ID: "main", Pattern: "main_{a}", Provider: staticProvider()},
+	}
+
+	lg, err := ConstructLayerGroup(context.Background(), config.Config{Layers: layers}, nil, nil, nil, nil)
+	require.NoError(t, err)
+
+	_, err = lg.CheckAccess(scopedContext([]string{"main"}, nil), pkg.TileRequest{LayerName: "main", Z: 1, X: 1, Y: 1})
+	require.ErrorContains(t, err, "non-allowed layer")
+
+	_, err = lg.CheckAccess(scopedContext([]string{"main"}, nil), pkg.TileRequest{LayerName: "main_a", Z: 1, X: 1, Y: 1})
+	require.NoError(t, err)
+
+	_, err = lg.CheckAccess(scopedContext(nil, []string{"main"}), pkg.TileRequest{LayerName: "main", Z: 1, X: 1, Y: 1})
+	require.NoError(t, err)
+}
+
 func Test_ValidateRefs_DanglingTargetSkippedWithPatternLayers(t *testing.T) {
 	layers := []config.LayerConfig{
 		{ID: "a", Provider: refProvider("maybe_pattern_match")},

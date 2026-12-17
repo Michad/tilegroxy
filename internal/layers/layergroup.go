@@ -461,15 +461,6 @@ func writeCache(ctx context.Context, cache cache.Cache, tileRequest pkg.TileRequ
 }
 
 func (*LayerGroup) checkPermission(ctx context.Context, l *Layer, tileRequest pkg.TileRequest) error {
-	ctxLimitLayers, ok := pkg.LimitLayersFromContext(ctx)
-	limitLayers := ok && ctxLimitLayers != nil && *ctxLimitLayers
-
-	ctxAllowedLayers, ok := pkg.AllowedLayersFromContext(ctx)
-	var allowedLayers []string
-	if ok && ctxAllowedLayers != nil {
-		allowedLayers = *ctxAllowedLayers
-	}
-
 	ctxAllowedArea, ok := pkg.AllowedAreaFromContext(ctx)
 	allowedArea := pkg.Bounds{}
 	if ok && ctxAllowedArea != nil {
@@ -479,10 +470,8 @@ func (*LayerGroup) checkPermission(ctx context.Context, l *Layer, tileRequest pk
 	ctxLimitAreaPartial, ok := pkg.LimitAreaPartialFromContext(ctx)
 	limitAreaPartial := ok && ctxLimitAreaPartial != nil && *ctxLimitAreaPartial
 
-	if limitLayers {
-		if !slices.Contains(allowedLayers, l.ID) {
-			return pkg.UnauthorizedError{Message: "Denying access to non-allowed layer"}
-		}
+	if !l.ScopeAllows(ctx, tileRequest.LayerName) {
+		return pkg.UnauthorizedError{Message: "Denying access to non-allowed layer"}
 	}
 
 	if !allowedArea.IsNullIsland() {
