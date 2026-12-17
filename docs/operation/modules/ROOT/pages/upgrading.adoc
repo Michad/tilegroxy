@@ -13,6 +13,36 @@ NOTE: Releases before 1.0 do not follow the xref:compatibility.adoc[compatibilit
 . If you write xref:extensibility.adoc#custom[custom] providers, authentication, or analytics, check for signature changes and test your scripts with the new version
 . After upgrading, check your logs for deprecation warnings at `warn` level
 
+== 0.16.0
+
+[.release]
+Released:: December 2026
+Risk:: [.risk.low]#Low#
+Commits:: link:https://github.com/Michad/tilegroxy/compare/v0.15.1...v0.16.0[30]
+Release notes:: link:https://github.com/Michad/tilegroxy/releases/tag/v0.16.0[v0.16.0 on GitHub]
+
+=== Breaking Changes
+
+* Previously xref:tilejson.adoc[TileJSON] and the xref:preview.adoc[preview] page allowed layer authorizations (such as a JWT scope) to match either a name *or* an id while tile requests only allowed matching the id.  Layer restrictions from authentication now consistently only match the layer `id`. Use the new name grants below to grant access only to a specific layer name without granting access to the entire layer (only relevant when using layer patterns).
+
+=== Deprecations
+
+* The JWT `layerScope` and `scopePrefix` options are deprecated in favor of `scopeLayerIDEnabled` and `scopeLayerIDPrefix`.
+
+=== Highlights
+
+* Authentication can grant access to a single name a pattern layer accepts rather than the whole layer.  This applies to tile requests, TileJSON, and the preview page alike.  See xref:layer-patterns.adoc#authorization[Layer Patterns]
+
+== 0.15.1
+
+[.release]
+Released:: November 2026
+Risk:: [.risk.low]#Low#
+Commits:: link:https://github.com/Michad/tilegroxy/compare/v0.15.0...v0.15.1[4]
+Release notes:: link:https://github.com/Michad/tilegroxy/releases/tag/v0.15.1[v0.15.1 on GitHub]
+
+Maintenance release updating dependencies.  Nothing to act on.
+
 == 0.15.0
 
 [.release]
